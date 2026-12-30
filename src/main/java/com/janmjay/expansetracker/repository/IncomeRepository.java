@@ -11,6 +11,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface IncomeRepository extends JpaRepository<IncomeEntity, Long> {
+    boolean existsByCategoryId(Long categoryId);
+
     // find the income of current Logged-in user...
     List<IncomeEntity> findByProfileIdOrderByDateDesc(Long profileId);
 

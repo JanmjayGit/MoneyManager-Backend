@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 @Builder
 public class IncomeDTO {
     private Long id;
+    private Long smsReviewId;
     private String name;
     private String icon;
     private String categoryName;

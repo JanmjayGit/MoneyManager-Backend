@@ -24,15 +24,15 @@ public class AppUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        System.out.println("AppUserDetailsService: Loading user by email: " + email);
+        return loadProfile(email, null);
+    }
 
+    public UserDetails loadProfile(String email, Integer version) {
         ProfileEntity profile = profileRepository.findByEmail(email)
-                .orElseThrow(() -> {
-                    System.err.println("User not found with email: " + email);
-                    return new UsernameNotFoundException("User not found with email: " + email);
-                });
-
-        System.out.println("User found: " + profile.getEmail() + ", Active: " + profile.getIsActive());
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        if (version != null && profile.sessionVersion() != version) {
+            throw new org.springframework.security.authentication.BadCredentialsException("Session expired");
+        }
 
         // Check if account is active
         if (!profile.getIsActive()) {

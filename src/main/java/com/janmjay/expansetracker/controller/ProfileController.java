@@ -12,10 +12,39 @@ import java.util.Map;
 
 
 @RestController
+@org.springframework.web.bind.annotation.RequestMapping("/api/v1.0")
 @RequiredArgsConstructor
 public class ProfileController {
 
     private final ProfileService profileService; // injecting profile service
+
+    public record ForgotPassword(String email) {}
+    public record ResetPassword(String token, String newPassword) {}
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@RequestBody ForgotPassword request) {
+        profileService.requestReset(request.email());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(@RequestBody ResetPassword request) {
+        profileService.resetPassword(request.token(), request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    public record PasswordChange(String currentPassword, String newPassword) {}
+
+    @PutMapping("/profile/password")
+    public ResponseEntity<Void> changePassword(@RequestBody PasswordChange change) {
+        profileService.changePassword(change.currentPassword(), change.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> profileError(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", ex.getReason()));
+    }
 
     @PostMapping("/register")
     public ResponseEntity<ProfileDTO> registerProfile(@RequestBody ProfileDTO profileDTO){

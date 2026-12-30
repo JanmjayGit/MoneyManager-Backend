@@ -7,6 +7,8 @@ import com.janmjay.expansetracker.entity.ProfileEntity;
 import com.janmjay.expansetracker.repository.CategoryRepository;
 import com.janmjay.expansetracker.repository.IncomeRepository;
 import lombok.RequiredArgsConstructor;
+import com.janmjay.expansetracker.sms.SmsReceipts;
+import com.janmjay.expansetracker.sms.SmsCategories;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -19,6 +21,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 @Service
 @RequiredArgsConstructor
@@ -27,13 +32,41 @@ public class IncomeService {
     private final CategoryRepository categoryRepository;
     private final IncomeRepository incomeRepository;
     private final ProfileService profileService;
+    private final SmsReceipts receipts;
+    private final SmsCategories smsCategories;
 
+    @Transactional
+    public IncomeDTO changeCategory(Long id, Long categoryId) {
+        ProfileEntity profile = profileService.getCurrentProfile();
+        var entry = incomeRepository.findById(id)
+                .filter(e -> e.getProfile().getId() == profile.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (categoryId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var category = categoryRepository.findByIdAndProfileId(categoryId, profile.getId())
+                .filter(c -> "income".equalsIgnoreCase(c.getType()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        if (Objects.equals(entry.getIcon(), entry.getCategory().getIcon())) entry.setIcon(category.getIcon());
+        entry.setCategory(category);
+        smsCategories.remember(profile, entry.getName(), category);
+        return toDTO(entry);
+    }
+
+    @Transactional
     public IncomeDTO addIncome(IncomeDTO dto){
         ProfileEntity profile = profileService.getCurrentProfile();
-        CategoryEntity category = categoryRepository.findById(dto.getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Category no found"));
+        CategoryEntity category = categoryRepository.findByIdAndProfileId(dto.getCategoryId(), profile.getId())
+                .filter(c -> "income".equalsIgnoreCase(c.getType()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        var review = dto.getSmsReviewId() == null ? null :
+                receipts.findByIdAndOwnerIdAndEntryIdIsNull(dto.getSmsReviewId(), profile.getId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT));
+        if (review != null && (dto.getAmount() == null || dto.getAmount().signum() <= 0 ||
+                dto.getAmount().scale() > 2 || dto.getName() == null || dto.getName().isBlank() || dto.getDate() == null))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         IncomeEntity newExpense = toEntity(dto,profile,category);
         newExpense = incomeRepository.save(newExpense);
+        smsCategories.remember(profile, dto.getName(), category);
+        if (review != null) review.resolve("income", newExpense.getId());
         return toDTO(newExpense);
     }
 

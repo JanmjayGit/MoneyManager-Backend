@@ -4,6 +4,12 @@ import com.janmjay.expansetracker.dto.CategoryDTO;
 import com.janmjay.expansetracker.entity.CategoryEntity;
 import com.janmjay.expansetracker.entity.ProfileEntity;
 import com.janmjay.expansetracker.repository.CategoryRepository;
+import com.janmjay.expansetracker.repository.ExpenseRepository;
+import com.janmjay.expansetracker.repository.IncomeRepository;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -16,7 +22,27 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
     private final ProfileService profileService;
 
-     //save category
+    private final IncomeRepository incomes;
+    private final ExpenseRepository expenses;
+
+    @Transactional
+    public void deleteCategory(Long id) {
+        long owner = profileService.getCurrentProfile().getId();
+        CategoryEntity category = categoryRepository.findByIdAndProfileId(id, owner)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (incomes.existsByCategoryId(id) || expenses.existsByCategoryId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category is in use");
+        }
+        try {
+            categoryRepository.delete(category);
+            categoryRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            // A transaction may have been added after the usage check.
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category is in use", ex);
+        }
+    }
+
+    //save category
     public CategoryDTO saveCategory(CategoryDTO categoryDTO){
         ProfileEntity profile = profileService.getCurrentProfile();  // do check this in Future
         if(categoryRepository.existsByNameAndProfileId(categoryDTO.getName(), profile.getId())){

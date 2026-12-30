@@ -11,6 +11,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface ExpenseRepository extends JpaRepository<ExpenseEntity, Long> {
+    boolean existsByCategoryId(Long categoryId);
+
     // find the expenses of current Logged-in user...
     List<ExpenseEntity> findByProfileIdOrderByDateDesc(Long profileId);
 

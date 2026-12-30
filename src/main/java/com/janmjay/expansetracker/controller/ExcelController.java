@@ -13,7 +13,7 @@ import java.io.IOException;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/excel")
+@RequestMapping("/api/v1.0/excel")
 public class ExcelController {
 
     private final ExcelService excelService;

@@ -7,6 +7,8 @@ import com.janmjay.expansetracker.entity.ProfileEntity;
 import com.janmjay.expansetracker.repository.CategoryRepository;
 import com.janmjay.expansetracker.repository.ExpenseRepository;
 import lombok.RequiredArgsConstructor;
+import com.janmjay.expansetracker.sms.SmsReceipts;
+import com.janmjay.expansetracker.sms.SmsCategories;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -19,6 +21,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 @Service
 @RequiredArgsConstructor
@@ -27,14 +32,42 @@ public class ExpenseService {
     private final CategoryRepository categoryRepository;
     private final ExpenseRepository expenseRepository;
     private final ProfileService profileService;
+    private final SmsReceipts receipts;
+    private final SmsCategories smsCategories;
+
+    @Transactional
+    public ExpenseDTO changeCategory(Long id, Long categoryId) {
+        ProfileEntity profile = profileService.getCurrentProfile();
+        var entry = expenseRepository.findById(id)
+                .filter(e -> e.getProfile().getId() == profile.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (categoryId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var category = categoryRepository.findByIdAndProfileId(categoryId, profile.getId())
+                .filter(c -> "expense".equalsIgnoreCase(c.getType()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        if (Objects.equals(entry.getIcon(), entry.getCategory().getIcon())) entry.setIcon(category.getIcon());
+        entry.setCategory(category);
+        smsCategories.remember(profile, entry.getName(), category);
+        return toDTO(entry);
+    }
 
     // Adds an Expense to the database
+    @Transactional
     public ExpenseDTO addExpense(ExpenseDTO dto){
         ProfileEntity profile = profileService.getCurrentProfile();
-        CategoryEntity category = categoryRepository.findById(dto.getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Category no found"));
+        CategoryEntity category = categoryRepository.findByIdAndProfileId(dto.getCategoryId(), profile.getId())
+                .filter(c -> "expense".equalsIgnoreCase(c.getType()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        var review = dto.getSmsReviewId() == null ? null :
+                receipts.findByIdAndOwnerIdAndEntryIdIsNull(dto.getSmsReviewId(), profile.getId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT));
+        if (review != null && (dto.getAmount() == null || dto.getAmount().signum() <= 0 ||
+                dto.getAmount().scale() > 2 || dto.getName() == null || dto.getName().isBlank() || dto.getDate() == null))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         ExpenseEntity newExpense = toEntity(dto,profile,category);
         newExpense = expenseRepository.save(newExpense);
+        smsCategories.remember(profile, dto.getName(), category);
+        if (review != null) review.resolve("expense", newExpense.getId());
         return toDTO(newExpense);
     }
 

@@ -12,7 +12,7 @@ import java.util.List;
 @CrossOrigin(origins = "*")
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/categories")
+@RequestMapping("/api/v1.0/categories")
 public class CategoryController {
 
     private final CategoryService categoryService;
@@ -33,6 +33,12 @@ public class CategoryController {
     public ResponseEntity<List<CategoryDTO>> getCategoriesByTypeForCurrentUser(@PathVariable("type")  String type) {
         List<CategoryDTO> list = categoryService.getCategoriesByTypeForCurrentUser(type);
         return ResponseEntity.ok(list);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCategory(@PathVariable("id") Long categoryId) {
+        categoryService.deleteCategory(categoryId);
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{id}")

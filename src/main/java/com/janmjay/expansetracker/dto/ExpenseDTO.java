@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 public class ExpenseDTO {
 
     private Long id;
+    private Long smsReviewId;
     private String name;
     private String icon;
     private String categoryName;

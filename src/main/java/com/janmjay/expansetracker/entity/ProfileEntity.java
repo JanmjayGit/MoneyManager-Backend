@@ -25,6 +25,14 @@ public class ProfileEntity {
     @Column(unique = true)
     private String email;
     private String password;
+    private Integer sessionVersion;
+    @Column(unique = true, length = 64)
+    private String resetTokenHash;
+    private java.time.Instant resetExpiresAt;
+
+    public int sessionVersion() {
+        return sessionVersion == null ? 0 : sessionVersion;
+    }
     private String profileImageUrl;
 
     @Column(updatable = false)

@@ -25,12 +25,22 @@ public class JwtUtil {
 
     // Generate token for user
     public String generateToken(String username) {
+        return generateToken(username, 0);
+    }
+
+    public String generateToken(String username, int sessionVersion) {
         return Jwts.builder()
+                .claim("sv", sessionVersion)
                 .setSubject(username)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
                 .setExpiration(new Date(System.currentTimeMillis() + JWT_TOKEN_VALIDITY))
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
+    }
+
+    public int sessionVersion(String token) {
+        Integer version = extractAllClaims(token).get("sv", Integer.class);
+        return version == null ? 0 : version;
     }
 
     // Retrieve username from JWT token

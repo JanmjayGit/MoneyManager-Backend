@@ -15,7 +15,7 @@ import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/incomes")
+@RequestMapping("/api/v1.0/incomes")
 public class IncomeController {
 
     private final IncomeService incomeService;
@@ -32,6 +32,11 @@ public class IncomeController {
     public ResponseEntity<List<IncomeDTO>> getIncomes(){
         List<IncomeDTO> incomes = incomeService.getCurrentMonthIncomeForCurrentUser();
         return ResponseEntity.ok(incomes);
+    }
+
+    @PatchMapping("/{id}/category")
+    public IncomeDTO changeCategory(@PathVariable Long id, @RequestBody IncomeDTO dto) {
+        return incomeService.changeCategory(id, dto.getCategoryId());
     }
 
     @DeleteMapping("/{id}")

@@ -5,6 +5,7 @@ import com.janmjay.expansetracker.dto.IncomeDTO;
 import com.janmjay.expansetracker.dto.RecentTransactionDTO;
 import com.janmjay.expansetracker.entity.ProfileEntity;
 import lombok.RequiredArgsConstructor;
+import com.janmjay.expansetracker.sms.SmsReceipts;
 import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +20,7 @@ public class DashboardService {
     private final IncomeService incomeService;
     private final ExpenseService expenseService;
     private final ProfileService profileService;
+    private final SmsReceipts receipts;
 
     public Map<String, Object> getDashboardData(){
         ProfileEntity profile = profileService.getCurrentProfile();
@@ -57,6 +59,7 @@ public class DashboardService {
                     return compare;
                 }).collect(Collectors.toList());
 
+        data.put("smsReviews", receipts.findByOwnerIdAndEntryIdIsNullOrderByIdDesc(profile.getId()));
         data.put("totalBalance",
                 incomeService.getTotalIncomesForCurrentUser()
                         .subtract(expenseService.getTotalExpenseForCurrentUser()));

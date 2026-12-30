@@ -34,12 +34,16 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
         httpSecurity.cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(auth -> auth.requestMatchers(
-                                "/status",
-                                "/health",
-                                "/register",
-                                "/activate",
-                                "/login").permitAll()
+                .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/transactions/sms",
+                                "/api/v1.0/forgot-password", "/api/v1.0/reset-password").permitAll()
+                        .requestMatchers(
+                                "/api/v1.0/status",
+                                "/api/v1.0/health",
+                                "/api/v1.0/register",
+                                "/api/v1.0/activate",
+                                "/api/v1.0/login").permitAll()
                         .anyRequest()
                         .authenticated())
                 .sessionManagement(session -> session
@@ -89,11 +93,3 @@ public class SecurityConfig {
     }
 
 }
-
-
-/// /SessionManagement is a configuration feature in Spring Security that controls how HTTP sessions are handled for
-/// /incoming web requests.
-//
-////A session is a mechanism used to store user-specific information between multiple HTTP requests.
-//// For example, after a user logs in, the server may store their authentication details in a session,
-//// allowing them to stay logged in for future requests.
